@@ -1,0 +1,22 @@
+<!doctype html><meta charset="UTF-8"><script type="module">
+import { AudioSession } from '../.runtime/src/audio.js';
+const audio=new AudioSession();
+const acks=[];
+let played=0, peak=0;
+window.initialize=async()=>{
+  const ctx=audio.context=new AudioContext({latencyHint:'interactive',sinkId:{type:'none'}});
+  await ctx.resume();
+  const gain=audio.gain=ctx.createGain();
+  gain.gain.value=.8;
+  const analyzer=ctx.createAnalyser();
+  gain.connect(analyzer).connect(ctx.destination);
+  const wave=new Float32Array(analyzer.fftSize);
+  setInterval(()=>{
+    analyzer.getFloatTimeDomainData(wave);
+    for (const f of wave) peak=Math.max(peak,Math.abs(f));
+  },15);
+  audio.onControl=m=>{acks.push(m);played=m.played_samples};
+};
+window.accept=packet=>audio.play(packet);
+window.poll=()=>({acks:acks.splice(0),state:audio.context.state,peak,played});
+</script>

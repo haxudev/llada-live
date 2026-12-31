@@ -1,0 +1,12 @@
+--- a/hf/serve_web.py
++++ b/hf/serve_web.py
+@@ -246,6 +246,9 @@
+     async def run(self, model, options):
+         start = json.loads(await asyncio.wait_for(self.ws.recv(), 10))
+         self.delegation = start.get("delegation_mode", "preview")
++        if self.delegation == "native_asr" and start.get("type") == "start" and start.get("chunk_ms") == 400:
++            from native_asr import run_native
++            return await run_native(self, model)
+         if (
+             start["type"] != "start"
+             or start.get("chunk_ms") != 400

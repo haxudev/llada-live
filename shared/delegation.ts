@@ -1,0 +1,54 @@
+import type { AgentTask, Delegation } from './contracts.js';
+
+// The gateway's client example guarantees an id, not a particular instruction field.
+export function normalizeDelegation(event: unknown, voiceSessionId: string) {
+  if (
+    !event ||
+    typeof event !== 'object' ||
+    !('type' in event) ||
+    event.type !== 'session.delegation.created'
+  )
+    return;
+  const d = ('delegation' in event ? event.delegation : null) as Record<string, unknown> | null;
+  if (!d || typeof d.id !== 'string' || !d.id.trim() || d.id.length > 256) return;
+  const text = [d.instruction, d.instructions, d.task, d.input, d.text].find(
+    (v) => typeof v === 'string' && v.trim(),
+  );
+  const delegation: Delegation = { voiceSessionId, delegationId: d.id };
+  return { delegation, instruction: typeof text === 'string' && text.length <= 6000 ? text.trim() : '' };
+}
+export function localDelegation(task: unknown, session: string) {
+  if (!session.startsWith('gx10:') || !task || typeof task !== 'object') return;
+  const { status, task_id, goal } = task as Record<string, unknown>;
+  if (status !== 'preview' || (typeof task_id !== 'string' && typeof task_id !== 'number')) return;
+  const id = String(task_id).trim();
+  if (!id || id.length > 256) return;
+  return {
+    delegation: { voiceSessionId: session, delegationId: id },
+    instruction: typeof goal === 'string' && goal.length <= 6000 ? goal.trim() : '',
+  };
+}
+export function voiceResult(task: AgentTask, session: string) {
+  if (
+    !session || session.startsWith('gx10:') ||
+    task.voiceSessionId !== session ||
+    !task.delegationId ||
+    task.status !== 'completed' ||
+    !task.result
+  )
+    return;
+  return {
+    type: 'session.thinking.append',
+    delegation_id: task.delegationId,
+    content: task.result.slice(0, 3500),
+  };
+}
+
+// Only accept complete recognition results, never previews, deltas or assistant speech.
+export function nativeTranscript(event: unknown, session: string) {
+  if (!session.startsWith('gx10:asr:') || !event || typeof event !== 'object') return;
+  const { type, turn_id, text } = event as Record<string, unknown>;
+  if (type !== 'transcript.final' || typeof turn_id !== 'string' || !/^[a-f0-9]{32}$/.test(turn_id) ||
+      typeof text !== 'string' || !text.trim() || text.length > 6000) return;
+  return { instruction: text.trim(), delegation: { voiceSessionId: session, delegationId: turn_id } };
+}
