@@ -357,7 +357,7 @@ test('native ASR keeps verbatim input, idempotent turn IDs and operation approva
     calls.push(ctx.messages.at(-1));return answer(model,calls.length===1?'test_write':null);
   },tools:[{name:'test_write',label:'写入测试',description:'test',parameters:{type:'object',properties:{}},
     async run(_,ctx){allowed=await ctx.ask({kind:'operation',title:'test',target:'local',preview:'test'});return {text:'拒绝',public:true};}}]});
-  const item={delegation:{voiceSessionId:'gx10:asr:live',delegationId:'test'},instruction:'明天上海天气怎么样'};
+  const item={delegation:{voiceSessionId:'gx10:asr:live',delegationId:'test'},instruction:'帮我写一份会议纪要'};
   const id=await submit(h,item);
   assert.equal(await submit(h,item),id);
   await until(()=>h.snapshot().approvals.length);

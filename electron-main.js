@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, session, dialog, Notification, Menu } from 'electron';
+import { app, BrowserWindow, ipcMain, session, dialog, Notification, Menu, shell } from 'electron';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { mkdtempSync } from 'node:fs';
@@ -85,6 +85,7 @@ async function launch() {
   const sessionKey = randomBytes(32).toString('hex');
   proxy = await startDesktopServer({
     sessionKey,
+    imageFile: id => runtime.generatedFile(id),
     consumeTicket: (value, local) => {
       if (!ticket || ticket.local !== local || ticket.id !== value || ticket.expires < Date.now()) return false;
       ticket = null;
@@ -119,6 +120,7 @@ async function launch() {
   });
   runtime = new Harness({
     db: join(app.getPath('userData'), 'workbench.sqlite'),
+    images: { directory: join(app.getPath('userData'), 'generated') },
     handsFree: true,
     changed: publish,
     done: notify,
@@ -167,6 +169,10 @@ async function launch() {
   });
   handle('agent:snapshot', () => runtime.snapshot());
   handle('agent:act', async (command) => {
+    if (command?.type === 'showImage') {
+      shell.showItemInFolder(runtime.generatedFile(command.id));
+      return;
+    }
     if (command?.type === 'chooseRoot') {
       const { canceled, filePaths } = await dialog.showOpenDialog(win, {
         title: '授权本次运行可访问的资料目录',
@@ -223,6 +229,7 @@ async function launch() {
   });
   ipcMain.on('voice:delivered', (e, id) => {
     if (trusted(e)) {
+      runtime.queuedSpeech(id);
       clearTimeout(notices.get(id));
       notices.delete(id);
     }

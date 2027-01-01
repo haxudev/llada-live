@@ -17,6 +17,7 @@ import {
   FileSearch,
   ListChecks,
   NotebookPen,
+  ImagePlus,
   Plus,
   X,
   Bell,
@@ -29,7 +30,7 @@ import { voiceResult } from '../shared/delegation';
 import { VoiceSession, probe, type CallInfo, type Line, type Pending } from './services/voiceSession';
 import { Memories, Models, Services, Tools, type Act } from './pages/Settings';
 import { ApprovalDialog } from './components/ApprovalDialog';
-import { Rail, TaskDetail, TaskRow } from './components/Tasks';
+import { basis, Rail, TaskDetail, TaskRow } from './components/Tasks';
 import Wave from './components/Wave';
 
 const nav = [
@@ -42,6 +43,7 @@ const nav = [
   ['模型设置', SlidersHorizontal],
 ] as const;
 const shortcuts = [
+  ['MAI 生图', ImagePlus, '请生成一张羊年新年贺卡，红金配色，剪纸风格，题字「新春大吉」。'],
   ['分析文件', FileSearch, '请分析授权目录下的 README.md，总结主要功能并标明引用。'],
   ['查询待办', ListChecks, '通过已授权的 MCP 工具查询今天的待办事项，按优先级整理。'],
   ['记事本草稿', NotebookPen, '在记事本新建空白草稿并写入以下内容，不要保存：'],
@@ -203,7 +205,7 @@ export default function App() {
   const liveTask = localVoice && active && data.tasks.find(t => t.voiceSessionId === voice.current?.session);
   const editable = liveTask && data.tasks.find(t => t.voiceSessionId === liveTask.voiceSessionId &&
     t.topicId === liveTask.topicId && !['reset','interrupt'].includes(t.turnKind ?? ''));
-  const searchReady = data.services.some(s => s.id === 'nuc' && s.state === 'ready');
+  const searchReady = data.services.some(s => s.id === 'nuc' && s.state === 'ready' && s.tools.some(t => t.enabled));
   const playback =
     active && data.tasks.find((t) => voiceResult(t, voice.current?.session ?? '') && !reply.includes(t.id));
   const approval: Approval | undefined =
@@ -261,7 +263,7 @@ export default function App() {
           {navItem(nav[6])}
           <div className="private row">
             <ShieldCheck size={15} />
-            本地模型 · 自主执行
+            Pi Agent · V3
           </div>
         </div>
       </nav>
@@ -335,7 +337,7 @@ export default function App() {
                 </div>
                 <small className="rate">
                   {call.message ||
-                    (busy ? '挂断后，后台任务仍会继续' : native ? 'GX10 转写原话 → Pi · 写入与外部操作需确认' : localVoice ? '语音委派 → Mistral 5 Nano · NUC 搜索' : '按秒计费 · $0.05 / 分钟 · 最低 15 秒')}
+                    (busy ? '挂断后，后台任务仍会继续' : localVoice ? `${native ? 'GX10 转写原话' : '语音委派'} → Pi · ${data.voiceModel} · 付费调用需确认` : '按秒计费 · $0.05 / 分钟 · 最低 15 秒')}
                 </small>
               </div>
               {localVoice && active && <div className="liveAgent">
@@ -353,7 +355,7 @@ export default function App() {
                   setSending(false);
                   if (id) setEdit(undefined);
                 }}>
-                  <label>请写完整请求，将替换当前话题并交给本地 Pi 执行。结果仅显示在此处。
+                  <label>请写完整请求，将替换当前话题并交给 Pi 执行。结果仅显示在此处。
                     <textarea autoFocus value={edit.text} maxLength={6000} rows={2}
                       onChange={e => setEdit({ ...edit, text: e.target.value })} />
                   </label>
@@ -361,8 +363,9 @@ export default function App() {
                     <button type="button" className="plain" onClick={() => setEdit(undefined)}>取消</button></div>
                 </form>}
                 <small>{call.promptSource} · {native ? `转写 ${call.delegations ?? 0} 句${call.asrMs != null ? ` · ${call.asrMs} ms` : ''}` : `已收到 ${call.delegations ?? 0} 次委派`} · 已排队 {call.queuedSpeech ?? 0} · 已开始播放 {call.playedSpeech ?? 0}</small>
-                <small>{liveTask ? `${liveTask.model} · ${liveTask.rounds} 轮推理` : native ? 'Pi 等待转写' : 'Pi 等待委派'} · {searchReady ? 'NUC 搜索已连接' : 'NUC 搜索未连接'}</small>
+                <small>{liveTask ? `Pi · ${liveTask.rounds ? `${liveTask.model} · ${liveTask.rounds} 轮 · ` : ''}${basis(liveTask)}` : `${data.voiceModel} · ${native ? 'Pi 等待转写' : 'Pi 等待委派'} · ${searchReady ? '搜索可用' : '搜索未启用'}`}</small>
                 {liveTask && <button className="liveResult" onClick={() => open(liveTask.id)}>
+                  {liveTask.image && <img src={`/generated/${liveTask.id}.png`} alt="查看生成的图片" />}
                   {liveTask.result || liveTask.error || liveTask.partial || liveTask.progress || liveTask.instruction}
                 </button>}
               </div>}

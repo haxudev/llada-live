@@ -1,5 +1,13 @@
 export const models = ['gpt-61-terra', 'gpt-63-astra', 'gpt-6-luna', 'local-demo', 'mistral-5-nano'] as const;
 export type ModelId = (typeof models)[number];
+export const voiceModels = ['mistral-5-nano', 'gpt-61-terra', 'gpt-63-astra', 'gpt-6-luna'] as const;
+export type VoiceModel = (typeof voiceModels)[number];
+export const imageModels = ['MAI-Image-2.7-Flash', 'MAI-Image-2.7'] as const;
+export type ImageModel = (typeof imageModels)[number];
+export const evidenceLabels = {
+  model_only: '模型直答', calendar: '本地历法核算', search: '已检索到来源', tool: '工具已返回',
+  unverified: '未能核实', image: '图片已保存',
+};
 export type Status =
   | 'queued'
   | 'running'
@@ -9,10 +17,17 @@ export type Status =
   | 'cancelled'
   | 'interrupted';
 export const finished: Status[] = ['completed', 'failed', 'cancelled', 'interrupted'];
-export type Delegation = { voiceSessionId: string; delegationId: string };
-export type Step = { at: number; title: string; kind: 'info' | 'tool' | 'approval' | 'denied' };
+export type Delegation = { voiceSessionId: string; delegationId: string; asrMs?: number };
+export type Step = { at: number; elapsedMs?: number; title: string; kind: 'info' | 'tool' | 'approval' | 'denied' };
 export type TurnKind = 'new' | 'follow' | 'replace' | 'interrupt' | 'reset';
 export interface AgentTask extends Partial<Delegation> {
+  evidence?: keyof typeof evidenceLabels;
+  review?: 'disputed' | 'superseded';
+  backchannel?: boolean;
+  imageModel?: ImageModel;
+  imageState?: 'denied' | 'submitted' | 'failed' | 'saved';
+  image?: { width: number; height: number };
+  queuedAt?: number;
   topicId?: string;
   turnKind?: TurnKind;
   supersedes?: boolean;
@@ -40,7 +55,7 @@ export interface Approval {
   title: string;
   target: string;
   preview: string;
-  kind: 'model' | 'data' | 'operation' | 'voice';
+  kind: 'model' | 'data' | 'operation' | 'voice' | 'image' | 'searchContext';
 }
 export type McpConfig = { name: string; type: 'stdio' | 'http'; target: string; args: string[] };
 export interface Service extends McpConfig {
@@ -57,6 +72,9 @@ export interface Snapshot {
   services: Service[];
   root: string;
   model: ModelId;
+  voiceModel: VoiceModel;
+  complexModel?: VoiceModel;
+  imageModel: ImageModel;
   desktopApps: string[];
   localReady: boolean;
 }
@@ -68,6 +86,10 @@ export type Command =
   | { type: 'decide'; id: string; allow: boolean }
   | { type: 'remember'; text: string }
   | { type: 'model'; model: ModelId }
+  | { type: 'voiceModel'; model: VoiceModel }
+  | { type: 'complexModel'; model: VoiceModel | 'off' }
+  | { type: 'imageModel'; model: ImageModel }
+  | { type: 'showImage'; id: string }
   | { type: 'chooseRoot' | 'clearRoot' }
   | { type: 'register'; config: McpConfig }
   | { type: 'authorizeApp'; app: string; enabled: boolean }

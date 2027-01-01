@@ -1,6 +1,6 @@
 import { AudioSession } from '../audio.js';
 import type { AgentTask, ClientApi } from '../../shared/contracts.js';
-import { localDelegation, nativeTranscript, normalizeDelegation, voiceResult } from '../../shared/delegation.js';
+import { localDelegation, nativeTranscript, normalizeDelegation, speechText, voiceResult } from '../../shared/delegation.js';
 
 declare global {
   interface Window {
@@ -107,7 +107,7 @@ export class VoiceSession {
         !this.handled.has(task.delegationId) || this.spoken.has(task.id)) return;
     const text = task.result || task.error || '这次任务没有完成。';
     this.socket.send(JSON.stringify({ type: 'agent_result', task_id: task.delegationId,
-      text: text.length > 1200 ? text.slice(0, 1180) + '。以上是部分内容。' : text }));
+      text: speechText(text) }));
     this.pendingSpeech.set(task.delegationId, task);
     this.spoken.add(task.id);
   }

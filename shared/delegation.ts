@@ -47,8 +47,21 @@ export function voiceResult(task: AgentTask, session: string) {
 // Only accept complete recognition results, never previews, deltas or assistant speech.
 export function nativeTranscript(event: unknown, session: string) {
   if (!session.startsWith('gx10:asr:') || !event || typeof event !== 'object') return;
-  const { type, turn_id, text } = event as Record<string, unknown>;
+  const { type, turn_id, text, asr_ms } = event as Record<string, unknown>;
   if (type !== 'transcript.final' || typeof turn_id !== 'string' || !/^[a-f0-9]{32}$/.test(turn_id) ||
       typeof text !== 'string' || !text.trim() || text.length > 6000) return;
-  return { instruction: text.trim(), delegation: { voiceSessionId: session, delegationId: turn_id } };
+  const delegation: Delegation = { voiceSessionId: session, delegationId: turn_id };
+  if (typeof asr_ms === 'number' && Number.isSafeInteger(asr_ms) && asr_ms >= 0) delegation.asrMs = asr_ms;
+  return { instruction: text.trim(), delegation };
+}
+
+// The full answer stays in the task view. Avoid speaking markup, code, and long links.
+export function speechText(text: string) {
+  const plain = text.replace(/```[\s\S]*?```/g, '代码见任务详情。')
+    .replace(/!?\[([^\]]*)\]\([^)]+\)/g, '$1').replace(/https?:\/\/[^\s，。！？]+/g, '链接见任务详情')
+    .replace(/^\s*(?:#{1,6}|[-*>])\s+/gm, '').replace(/\*\*|__|`|~~/g, '').trim();
+  if (plain.length <= 300) return plain || '回复请查看任务详情。';
+  const head = plain.slice(0, 275);
+  const end = Math.max(head.lastIndexOf('。'), head.lastIndexOf('！'), head.lastIndexOf('？'), head.lastIndexOf('\n'));
+  return (end > 75 ? head.slice(0, end + 1) : head + '…') + '完整内容请查看任务详情。';
 }

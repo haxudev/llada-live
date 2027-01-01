@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { localCall } from '../server/localCall.js';
-import { nativeTranscript } from '../.runtime/shared/delegation.js';
+import { nativeTranscript, speechText } from '../.runtime/shared/delegation.js';
 import { Harness } from '../.runtime/server/agent/runtime.js';
 
 const clips = JSON.parse(readFileSync(new URL('../.runtime/asr-lab.json', import.meta.url),'utf8').replace(/^\uFEFF/,''));
@@ -12,6 +12,7 @@ const abort = new AbortController();
 const session = `gx10:asr:${crypto.randomUUID()}`;
 const h = new Harness({db:':memory:',handsFree:true,timeoutMs:45000});
 const overlap = process.argv.includes('--overlap');
+const calendar = process.argv.includes('--calendar');
 let relay, bad, ready, transcript, queued, samples = 0, ended, newTurn, peak = 0;
 const send = obj => relay(Buffer.from(JSON.stringify(obj)), false);
 async function until(test, timeout=60000) {
@@ -52,7 +53,7 @@ try {
   await until(()=>ready,270000);
   assert.equal(ready.delegation_mode,'native_asr');
   console.log('GX10 native ASR ready');
-  for (const i of (process.argv.includes('--search') ? [0] : overlap ? [1] : [1,2,3])) {
+  for (const i of (calendar ? [6] : process.argv.includes('--search') ? [0] : overlap ? [1] : [1,2,3])) {
     transcript=queued=ended=null; samples=0;
     async function speak(clip){
     const raw=Buffer.from(clip.pcm,'base64');
@@ -73,7 +74,11 @@ try {
     console.log(t.turnKind,t.steps.filter(s=>s.kind==='tool').map(s=>s.title),t.result.slice(0,100));
     assert.equal(t.instruction,transcript.instruction);
     if(i===0) assert.ok(t.steps.some(s=>s.kind==='tool' && s.title.includes('web_search')));
-    send({type:'agent_result',task_id:t.delegationId,text:t.result.slice(0,1200)});
+    if(calendar) {
+      assert.equal(t.evidence,'calendar');
+      assert.match(t.result,/2027年2月6日.*丁未羊年/);
+    }
+    send({type:'agent_result',task_id:t.delegationId,text:speechText(t.result)});
     await until(()=>ended);
     assert.equal(queued,t.delegationId);assert.ok(samples>0);assert.ok(!bad,bad);
     assert.ok(peak>0.001); console.log('Talker samples',samples,'peak',peak); peak=0;

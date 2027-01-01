@@ -22,13 +22,20 @@ export function planTurn(t: AgentTask, tasks: AgentTask[], replace = false) {
   if (kind === 'interrupt') return '已停止当前回复。已执行的操作不会撤销。';
 }
 
-export function dialogue(t: AgentTask, tasks: AgentTask[], model: ReturnType<typeof modelFor>): Message[] {
+export function recentTurns(t: AgentTask, tasks: AgentTask[]) {
   if (!t.topicId) return [];
-  const completed = tasks.slice(tasks.indexOf(t) + 1).filter(x => x.voiceSessionId === t.voiceSessionId &&
-    x.topicId === t.topicId && contentTurn(x) && x.status === 'completed' && x.result);
-  return completed.slice(0, 6).reverse().flatMap((x): Message[] => [
+  return tasks.slice(tasks.indexOf(t) + 1).filter(x => x.voiceSessionId === t.voiceSessionId &&
+    x.topicId === t.topicId && contentTurn(x) && !x.backchannel && x.status === 'completed' && x.result).slice(0, 6);
+}
+
+export function dialogue(t: AgentTask, tasks: AgentTask[], model: ReturnType<typeof modelFor>): Message[] {
+  const recent = recentTurns(t, tasks).reverse();
+  // Multiple unverified answers may have repeated the same claim before a challenge.
+  const disputedAt = recent.findLastIndex(x => x.review);
+  return recent.flatMap((x, index): Message[] => [
     { role: 'user', content: [x.instruction, ...x.additions].join('\n').slice(0, 1200), timestamp: x.createdAt },
-    { role: 'assistant', content: [{type:'text', text: x.result!.slice(0,1200)}], timestamp: x.updatedAt,
+    { role: 'assistant', content: [{type:'text', text: x.review || (index < disputedAt && (!x.evidence || x.evidence === 'model_only'))
+      ? '（先前未确认的答复已移出上下文。）' : x.result!.slice(0,1200)}], timestamp: x.updatedAt,
       api: model.api, provider: model.provider, model: model.id, stopReason: 'stop',
       usage: { input:0, output:0, cacheRead:0, cacheWrite:0, totalTokens:0,
         cost: {input:0, output:0, cacheRead:0, cacheWrite:0, total:0} } },

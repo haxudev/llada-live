@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { desktopApps, type McpConfig, type Service } from '../../shared/contracts.js';
 import { check, refused, type Tool, type ToolContext } from '../tools/registry.js';
+import { searchHits } from '../tools/search.js';
 import type { Store } from '../storage/database.js';
 
 const search: McpConfig = {
@@ -246,6 +247,7 @@ export class Hub {
           const text =
             result.content.flatMap((c) => (c.type === 'text' ? [c.text] : [])).join('\n') ||
             JSON.stringify(result.structuredContent ?? {});
+          if (service === search) return { text: JSON.stringify({ results: searchHits(text) }), source: label };
           return { text: text.slice(0, 10000), source: label };
         };
         tools.push({

@@ -15,10 +15,18 @@ import {
   Ban,
   Info,
 } from 'lucide-react';
-import { finished, taskStates, type AgentTask, type Snapshot } from '../../shared/contracts';
+import { evidenceLabels, finished, taskStates, type AgentTask, type Snapshot } from '../../shared/contracts';
 import type { Act } from '../pages/Settings';
 export function State({ t }: { t: AgentTask }) {
   return <span className={'status ' + t.status}>{taskStates[t.status]}</span>;
+}
+export function basis(t: AgentTask) {
+  if (t.review) return t.review === 'disputed' ? '已被质疑' : '已被后续核算替代';
+  if (t.backchannel) return '简短附和';
+  if (!finished.includes(t.status)) return t.progress;
+  if (t.imageState === 'submitted') return '生图请求已提交，请核对用量';
+  if (t.status !== 'completed') return t.progress;
+  return t.evidence ? evidenceLabels[t.evidence] : t.progress;
 }
 export function TaskRow({ t, open }: { t: AgentTask; open: () => void }) {
   return (
@@ -36,7 +44,7 @@ export function TaskRow({ t, open }: { t: AgentTask; open: () => void }) {
         <ChevronRight className="push" />
       </div>
       <b className="clamp">{t.instruction}</b>
-      <small className="clamp">{t.progress}</small>
+      <small className="clamp">{basis(t)}</small>
     </button>
   );
 }
@@ -73,7 +81,19 @@ export function TaskDetail({
             ? '本地演练'
             : '费用未报告'}
       </small>
-      {(t.result || t.partial || t.error) && <div className="answer">{t.result || t.partial || t.error}</div>}
+      <div className="row wrap basis">
+        <b>{basis(t)}</b>
+        {t.asrMs != null && <small>转写 {t.asrMs} ms</small>}
+        {finished.includes(t.status) && <small>任务 {((t.updatedAt - t.createdAt) / 1000).toFixed(1)} 秒（含等待）</small>}
+        {t.queuedAt && <small>播报入队 +{t.queuedAt - t.updatedAt} ms</small>}
+      </div>
+      {t.image && <figure className="generated">
+        <img src={`/generated/${t.id}.png`} alt="MAI 生成的图片，若已移动或删除请检查本地文件" />
+        <figcaption className="row wrap"><small>{t.imageModel} · {t.image.width} × {t.image.height} · 生图另计费</small>
+          <button className="secondary push" onClick={() => void act({ type: 'showImage', id: t.id })}><Folder /> 在文件夹中显示</button>
+        </figcaption>
+      </figure>}
+      {(t.result || t.partial || t.error) && <div className="answer">{t.result || t.error || t.partial}</div>}
       {t.references.length > 0 && <p>引用：{t.references.join('、')}</p>}
       {t.result && (
         <button className="secondary" onClick={() => copy(t.result!)}>
@@ -122,6 +142,7 @@ export function TaskDetail({
           <div className="step row" key={i}>
             {i === t.steps.length - 1 && t.status === 'completed' ? <Check /> : <Icon />}
             <span>{step.title}</span>
+            {step.elapsedMs != null && <small>{step.elapsedMs} ms</small>}
             <small className="push">{new Date(step.at).toLocaleTimeString('zh-CN', { hour12: false })}</small>
           </div>
         );

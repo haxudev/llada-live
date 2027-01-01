@@ -20,8 +20,10 @@
     "@modelcontextprotocol/server": "2.6.0",
     "ajv": "8.21.0",
     "lucide-react": "1.97.0",
+    "lunar-typescript": "1.9.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "sharp": "0.34.5",
     "ws": "^8.18.3",
     "zod": "4.6.7"
   },

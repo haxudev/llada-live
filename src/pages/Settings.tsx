@@ -6,19 +6,32 @@ import {
   Cpu,
   FileText,
   FolderOpen,
+  ImagePlus,
   Monitor,
   Plus,
   Plug,
   Trash2,
   X,
 } from 'lucide-react';
-import { desktopApps, models, type Snapshot, type Service, type Command } from '../../shared/contracts';
+import { desktopApps, imageModels, models, voiceModels, type Snapshot, type Service, type Command, type ImageModel, type VoiceModel } from '../../shared/contracts';
 export type Act = (command: Command) => Promise<string | undefined>;
 type Props = { data: Snapshot; act: Act };
 export function Models({ data, act }: Props) {
   return (
     <>
-      <p>语音模型可在语音助手顶部切换。以下选择只影响新任务，不会自动升级模型。</p>
+      <section className="card modelRoute">
+        <h3><Cpu /> 本地语音 · Pi Agent</h3>
+        <p>GX10 负责听和说。下列模型负责处理新任务，云端请求会先确认费用和发送内容。</p>
+        <label>日常对话<select value={data.voiceModel} onChange={e => void act({ type: 'voiceModel', model: e.target.value as VoiceModel })}>
+          {voiceModels.map(m => <option key={m}>{m}</option>)}
+        </select></label>
+        <label>复杂任务<select value={data.complexModel ?? 'off'} onChange={e => void act({ type: 'complexModel', model: e.target.value as VoiceModel | 'off' })}>
+          <option value="off">沿用日常对话</option>
+          {voiceModels.map(m => <option key={m}>{m}</option>)}
+        </select></label>
+        <small>可为明确要求深度研究、对比分析、制定方案等任务指定单独模型。不会静默重试或升级。</small>
+      </section>
+      <h3>文字任务与云端语音委派</h3>
       {models.map((m, i) => (
         <button
           className={'card model row ' + (m === data.model ? 'selected' : '')}
@@ -97,7 +110,14 @@ export function Tools({ data, act }: Props) {
   const win = data.services.find((s) => s.id === 'windows')!;
   return (
     <>
-      <p>授权仅在本次应用运行期间有效。Mistral 会自主调用已启用工具，包括发送资料和写入，请仅授权可信目录。</p>
+      <p>目录和桌面授权仅在本次运行期间有效。只启用可信工具。付费生图需逐张确认。</p>
+      <section className="card modelRoute">
+        <h3><ImagePlus /> MAI 生图</h3>
+        <p>试试“帮我做一张羊年新年贺卡”。每次生成一张 768 × 768 的图片，确认提示词和计费后才会发送。可在任务详情中查看和定位文件。</p>
+        <label>生图模型<select value={data.imageModel} onChange={e => void act({ type: 'imageModel', model: e.target.value as ImageModel })}>
+          {imageModels.map(m => <option key={m}>{m}</option>)}
+        </select></label>
+      </section>
       <section className="card">
         <h3>
           <FolderOpen />
